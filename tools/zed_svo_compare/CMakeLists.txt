@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.20)
+project(zed_svo_compare LANGUAGES CXX)
+
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(isaac_ros_visual_slam_interfaces 4.6.0 EXACT REQUIRED)
+find_package(CUDAToolkit REQUIRED)
+
+set(ZED_ROOT "/usr/local/zed" CACHE PATH "Pinned ZED SDK root")
+find_path(ZED_INCLUDE sl/Camera.hpp PATHS "${ZED_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+find_library(ZED_LIBRARY sl_zed PATHS "${ZED_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+
+add_executable(zed_svo_replay replay.cpp)
+target_compile_features(zed_svo_replay PRIVATE cxx_std_17)
+target_compile_options(zed_svo_replay PRIVATE -Wall -Wextra -Wpedantic)
+target_include_directories(zed_svo_replay SYSTEM PRIVATE "${ZED_INCLUDE}")
+target_link_libraries(zed_svo_replay PRIVATE "${ZED_LIBRARY}" CUDA::cudart)
+ament_target_dependencies(zed_svo_replay PUBLIC rclcpp geometry_msgs sensor_msgs nav_msgs
+  tf2 tf2_ros tf2_geometry_msgs isaac_ros_visual_slam_interfaces)

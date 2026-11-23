@@ -13,6 +13,10 @@ Both use the same capture-aware estimate and health contract. See the
 The reference platform is Ubuntu 24.04 arm64, ROS 2 Jazzy and Isaac ROS 4.6
 on a compatible Jetson. See the [native and Docker comparison](https://github.com/pbeuchat43/robot_deployment/blob/dev/docs/evidence/2026-11-13-visual-odometry/README.md).
 
+The [experimental ZED 2i SVO2 workflow](docs/zed-svo-comparison.md) compares
+Isaac ROS 4.6 and ZED SDK GEN_3 in VO and VIO on a single recording. Production
+ZED 2i odometry remains Off until its exposure-midpoint contract can be met.
+
 In stationary trials, OAK and D455 each ran Docker VIO with both detectors,
 live video and recording for 15 minutes. Physical mount calibration and accuracy
 under motion remain open. See the [full-workload results](https://github.com/pbeuchat43/robot_deployment/blob/dev/docs/evidence/2026-11-15-vio-release-qualification/README.md)
