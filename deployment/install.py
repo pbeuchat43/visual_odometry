@@ -111,7 +111,9 @@ def install(args):
         image = (destination / 'image.id').read_text().strip()
         if not re.fullmatch('sha256:[0-9a-f]{64}', image):
             raise ValueError('Builder returned an invalid image ID')
-        packages = output(['docker', 'run', '--rm', '--network=none', '--entrypoint=/bin/cat', image, '/opt/visual-odometry-packages.txt'])
+        packages = output(['docker', 'run', '--rm', '--network=none', '--user', f'{os.getuid()}:{os.getgid()}',
+                           '--entrypoint=/bin/bash', image, '-c',
+                           '/bin/bash -n /opt/visual_odometry/run.sh && exec /bin/cat /opt/visual-odometry-packages.txt'])
         (destination / 'packages.txt').write_text(packages + '\n')
         manifest.update(image=image, base_image=lock['base_image'], argv=['/bin/bash', '/opt/visual_odometry/run.sh'])
     else:

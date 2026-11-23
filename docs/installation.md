@@ -21,11 +21,12 @@ OpenCV and GPU dependencies and records their critical versions. Preparation
 refuses a changed recorded dependency version. It never replaces host packages.
 
 Docker requires an already installed NVIDIA runtime. The build records its
-resolved package list and immutable image ID. The complete transitive apt
-closure is recorded rather than individually version locked; rebuilds at a
-later date may produce a different image. Use the recorded image ID as the
-release artifact identity. Runtime owns creation, graceful stop and recovery;
-the estimator never receives the Docker socket or opens a camera.
+resolved package list and immutable image ID. The installer checks that the
+installing runtime account's UID and GID can read and parse the image's launch
+script. The package list records the complete transitive apt closure. Rebuilds
+may resolve different transitive versions and produce a different image. Use
+the recorded image ID as the release artifact identity. Runtime owns creation,
+graceful stop and recovery. The estimator has no Docker socket or camera access.
 
 ## Building a backend separately
 
