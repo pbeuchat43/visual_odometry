@@ -16,8 +16,7 @@ belong to `robot_deployment`; process/container ownership belongs to `robot_runt
   allowed. Preserve the selected deployment and unrelated workloads.
 - Record exact software/configuration identities and evidence limits. Software
   and stationary tests do not establish physical calibration or driving accuracy.
-- Use feature branches from `dev` and intermediate commits. Squash to `dev` after
-  the user's finish confirmation. Promotion to `main` is a separate agreement.
+- Follow the shared [repository setup and release guide](../robot_runtime/docs/repository-setup-and-releases.md) ([GitHub copy](https://github.com/pbeuchat43/robot_runtime/blob/dev/docs/repository-setup-and-releases.md)) for branching, integration and releases.
 - Coordinate interface changes and source pins with affected repositories.
 - Follow the user's workflow preferences; ordinary work needs no new ceremony.
 - Project-owned material is MIT, copyright Paul N. Beuchat. Preserve third-party
