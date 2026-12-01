@@ -20,7 +20,7 @@ Capture::SharedPtr capture(int64_t t,const std::string& generation="A") {
   m->calibration_id="calibration";m->pairing_tolerance_ns=1000000;
   for(auto* r:{&m->left,&m->right}) {
     r->source_id="camera";r->generation=generation;r->clock_domain="synthetic";r->unix_offset_ns=offset;
-    r->acquisition_ns=t-1000;r->exposure_midpoint_ns=t;r->exposure_duration_ns=2000;r->received_ns=t+1000000;r->sequence=t;
+    r->acquisition_ns=t-1000;r->exposure_midpoint_ns=t;r->exposure_duration_ns=2000;r->received_ns=t+1000000;r->sequence=t/33333333;
   }
   m->left.stream_id="stereo_left";m->right.stream_id="stereo_right";m->left.exposure_midpoint_ns=t-100;return m;
 }
@@ -38,8 +38,100 @@ void add(Core& core,int64_t t,const std::string& generation="A") {
   core.camera(camera(t,generation),t+2000000);core.capture(capture(t,generation),t+2000000);
   core.odometry(pose(t),t+2000000);core.upstream(t+offset,1,t+2000000);
 }
+void native_pose(Core& core, int64_t t, uint64_t capture_id, uint8_t gravity,
+                 int64_t start, int64_t first, bool deliver_capture = true) {
+  core.camera(camera(t), t+2000000);
+  if (deliver_capture) {
+    auto metadata = capture(t);
+    metadata->left.sequence = capture_id;
+    core.capture(metadata, t+2000000);
+  }
+  core.odometry(pose(t), t+2000000);
+  core.upstream(t+offset, 1, t+2000000,
+    {gravity, start+offset, first ? first+offset : 0});
+}
+void gravity_contract() {
+  constexpr int64_t start = 1000000000, step = 33333333;
+  Core core(config("vio"));
+  native_pose(core, start, 37, Estimate::GRAVITY_UNAVAILABLE, start, 0);
+  auto before = core.take(start+2000000).at(0);
+  check(before.gravity_state == Estimate::GRAVITY_UNAVAILABLE &&
+    before.first_gravity_stamp_ns == 0 && !before.first_gravity_capture_known,
+    "native empty optional did not survive the atomic join");
+  const auto g = start+step;
+  native_pose(core, g, 41, Estimate::GRAVITY_AVAILABLE, start, g, false);
+  check(core.take(g+2000000).empty(), "estimate without camera identity");
+  const auto next = g+step;
+  native_pose(core, next, 45, Estimate::GRAVITY_AVAILABLE, start, g);
+  auto unresolved = core.take(next+2000000).at(0);
+  check(unresolved.first_gravity_stamp_ns == g+offset && !unresolved.first_gravity_capture_known,
+    "substituted current capture for a missing first capture");
+  auto late = capture(g);
+  late->left.sequence = 41;
+  core.capture(late, next+3000000);
+  native_pose(core, next+step, 49, Estimate::GRAVITY_AVAILABLE, start, g);
+  auto resolved = core.take(next+step+2000000).at(0);
+  check(resolved.first_gravity_capture_known && resolved.first_gravity_capture.sequence == 41 &&
+    resolved.first_gravity_capture.generation == "A" && resolved.capture.left.sequence == 49,
+    "late metadata did not recover the native first gravity capture");
+  // Loss status itself can be dropped. The epoch origin repeats on every native result.
+  const auto second = next+2*step;
+  native_pose(core, second, 52, Estimate::GRAVITY_UNAVAILABLE, second, 0);
+  auto after_loss = core.take(second+2000000).at(0);
+  check(after_loss.association_epoch > resolved.association_epoch && !after_loss.first_gravity_capture_known &&
+    after_loss.first_gravity_stamp_ns == 0, "lost native epoch transition or retained its first capture");
+  native_pose(core, second+step, 55, Estimate::GRAVITY_AVAILABLE, second, second+step);
+  auto reacquired = core.take(second+step+2000000).at(0);
+  check(reacquired.first_gravity_capture_known && reacquired.first_gravity_capture.sequence == 55,
+    "second native initialization lost its own acquisition ID");
+  Core stock(config("vio"));
+  add(stock, start);
+  auto unknown = stock.take(start+2000000).at(0);
+  check(unknown.gravity_state == Estimate::GRAVITY_UNKNOWN && !unknown.first_gravity_capture_known,
+    "stock wrapper silence was labeled native gravity unavailable");
+  Core dropped(config("vio"));
+  auto g_metadata = capture(g);
+  g_metadata->left.sequence = 17;
+  dropped.capture(g_metadata, g+2000000);
+  native_pose(dropped, next, 21, Estimate::GRAVITY_AVAILABLE, start, g);
+  auto recovered = dropped.take(next+2000000).at(0);
+  check(recovered.first_gravity_capture_known && recovered.first_gravity_capture.sequence == 17,
+    "lost first-gravity status changed the acquisition ID");
+  native_pose(dropped, next+step, 24, Estimate::GRAVITY_AVAILABLE, start, g);
+  auto adjacent_time = dropped.take(next+step+2000000).at(0);
+  check(adjacent_time.association_epoch > recovered.association_epoch && adjacent_time.first_gravity_capture.sequence == 17,
+    "adjacent exposure times bridged missing camera captures or reset the native anchor");
+  auto clock_hold = camera(next+2*step);
+  clock_hold->clock_state = "recovering";
+  dropped.camera(clock_hold, next+2*step+2000000);
+  native_pose(dropped, next+3*step, 99, Estimate::GRAVITY_AVAILABLE, start, g);
+  check(dropped.take(next+3*step+2000000).empty(), "gravity propagated across a latched clock hold");
+}
+void simulator_clocks() {
+  Config settings = config("vio");
+  settings.simulated_exposure_clock = true;
+  Core core(settings);
+  constexpr int64_t exposure = 4000000000, host_now = 2000000000, step = 33333333;
+  for (int index = 0; index < 2; ++index) {
+    const auto host = host_now+index*200000000;
+    const auto sensor = exposure+index*step;
+    auto c = capture(sensor);
+    c->left.acquisition_ns = c->right.acquisition_ns = host;
+    c->left.received_ns = c->right.received_ns = host+1000000;
+    core.camera(camera(host), host+2000000);
+    core.capture(c, host+2000000);
+    core.odometry(pose(sensor), host+2000000);
+    core.upstream(sensor+offset, 1, host+2000000);
+    auto result = core.take(host+2000000).at(0);
+    check(result.association_epoch == 1 && stamp_ns(result.odometry.header.stamp) == sensor+offset,
+      "host render speed changed exposure association or continuity");
+  }
+  check(core.status(host_now+800000000).state == "lost", "future simulated exposure prolonged freshness");
+}
 int main() {
   try {
+    gravity_contract();
+    simulator_clocks();
     // Every topic arrival order must produce the same exact capture association.
     std::array<int,3> order{0,1,2};
     do {

@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "ubuntu": "24.04",
+  "architecture": "x86_64",
+  "isaac_sim": "6.2.0",
+  "cuda": "13.2",
+  "vision_opencv_commit": "f5b738d9694f0cee5904440d03912fc249943f8a",
+  "archives": [
+    {
+      "name": "libcvcuda0",
+      "version": "0.14.0",
+      "sha256": "f1784aa26e0773267a52d48e51f7bf3293ea4c754fb0eae50ba22314129e3496",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/libc/libcvcuda0/libcvcuda0_0.14.0_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-common",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "b3fa07cb3d51347ce2dcfa14db3a2ec3393bf553da9e78a288c721ba9c40d667",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-common/ros-jazzy-isaac-common_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-common",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "091e4551b0d9ffcbab27a159a58dbdc24733e3f7a031d51de2f73eaa23a8741f",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-common/ros-jazzy-isaac-ros-common_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-cvcuda-utils",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "a625676640f65ecee8eea6316683751e6952fb646e73d304dfa8a710af37042e",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-cvcuda-utils/ros-jazzy-isaac-ros-cvcuda-utils_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-image-proc",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "62f05249c0c74fbda9ea32a4238f934c484e842dfc2de1b893da44902288de31",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-image-proc/ros-jazzy-isaac-ros-image-proc_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-nitros",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "5dee89d844c86134f63f7bf07aaaf31b4ba1727d1ce2b56e55e033db7820c9a9",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-nitros/ros-jazzy-isaac-ros-nitros_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-nitros-image-type",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "48b6bb9ab0a6605d50350896ea6157f31174177cc48e839d842caccd856954db",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-nitros-image-type/ros-jazzy-isaac-ros-nitros-image-type_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-nitros-tensor-list-type",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "68a84674739961a82623729ae3568cedd03408cf161955288e30ce194766799e",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-nitros-tensor-list-type/ros-jazzy-isaac-ros-nitros-tensor-list-type_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-tensor-list-interfaces",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "6981158f00b94c094c79cabafcf1406f8eb7e122963c93fc73369992a09130b0",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-tensor-list-interfaces/ros-jazzy-isaac-ros-tensor-list-interfaces_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-visual-slam",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "81ee857ec7d1a36e88423f3c85426b12d2fcd458e804698701def07f9f223896",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-visual-slam/ros-jazzy-isaac-ros-visual-slam_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-visual-slam-interfaces",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "71bda1a1bb2bdca83917d971ce89485d4718ef8299b0ff56e60eadf5df5a26bc",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-visual-slam-interfaces/ros-jazzy-isaac-ros-visual-slam-interfaces_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-isaac-ros-vpi-utils",
+      "version": "4.6.0-0noble.20260818193553000",
+      "sha256": "93c4cc677e6edd782c9ab0fbc0047517b462f7bfd54083d7ca9a6956c08e36e2",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-isaac-ros-vpi-utils/ros-jazzy-isaac-ros-vpi-utils_4.6.0-0noble.20260818193553000_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-negotiated",
+      "version": "0.1.0-0noble",
+      "sha256": "f5faf1b63af45f8107cd5cdf41e6d3a69f3d83fcd881e694921e1e76183f46e4",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-negotiated/ros-jazzy-negotiated_0.1.0-0noble_amd64.deb"
+    },
+    {
+      "name": "ros-jazzy-negotiated-interfaces",
+      "version": "0.1.0-0noble",
+      "sha256": "68217bf17a7bec8572e28223552a7239f978ba8ca3d7f758ae3145d9cc9134dd",
+      "url": "https://isaac.download.nvidia.com/isaac-ros/release-4.6/pool/main/r/ros-jazzy-negotiated-interfaces/ros-jazzy-negotiated-interfaces_0.1.0-0noble_amd64.deb"
+    },
+    {
+      "name": "cuda-nvtx-13-2",
+      "version": "13.2.86-1",
+      "sha256": "2382d2286eeac980b190b6036dce287ee7ec806b7c2f7b95b0f28a96c1d793e2",
+      "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-nvtx-13-2_13.2.86-1_amd64.deb"
+    },
+    {
+      "name": "libcublas-13-2",
+      "version": "13.4.1.3-1",
+      "sha256": "96044f7ee0edc04d8c51bb1cdf6fdc20920032a9099f8f35917de02650903f04",
+      "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/libcublas-13-2_13.4.1.3-1_amd64.deb"
+    },
+    {
+      "name": "libcusolver-13-2",
+      "version": "12.2.0.11-1",
+      "sha256": "70c496a6563dc974a621b40604e6bfaf19f417e1348c96080dd82b7942b4c095",
+      "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/libcusolver-13-2_12.2.0.11-1_amd64.deb"
+    },
+    {
+      "name": "libcusparse-13-2",
+      "version": "12.7.10.12-1",
+      "sha256": "09d89d000907895892acfd322af580204c9bfedf7d20df895da7fbc164d0c855",
+      "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/libcusparse-13-2_12.7.10.12-1_amd64.deb"
+    },
+    {
+      "name": "libnvjitlink-13-2",
+      "version": "13.2.86-1",
+      "sha256": "d63d3933e941209872e0705a676c779b212a25a7af34f2f274636e1e39b7dc67",
+      "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/libnvjitlink-13-2_13.2.86-1_amd64.deb"
+    },
+    {
+      "name": "libnvvpi4",
+      "version": "4.1.3",
+      "sha256": "bbea8f20455a1efef605a8367470888e367b8ae1c2bc49218cc7507640326d1d",
+      "url": "https://repo.download.nvidia.com/jetson/x86_64/noble/pool/main/libn/libnvvpi4/libnvvpi4_4.1.3_amd64.deb"
+    },
+    {
+      "name": "vpi4-dev",
+      "version": "4.1.3",
+      "sha256": "7a732bf5d0eeee272a137cb752d249df82fa4590823014d645b4ec9fed1780f8",
+      "url": "https://repo.download.nvidia.com/jetson/x86_64/noble/pool/main/v/vpi4-dev/vpi4-dev_4.1.3_amd64.deb"
+    }
+  ]
+}

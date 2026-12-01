@@ -5,7 +5,7 @@ Normal robot integration belongs to `robot_deployment`. Enable
 a new release during maintenance. Choose `native` there for a private prefix.
 The runtime selector offers Off/VO/VIO; it does not change backend or download
 dependencies. Existing sites stay Off. Camera, detector, recorder and odometry
-must be rebuilt together against camera interfaces 0.2.0.
+must be rebuilt together against camera interfaces 0.3.0 and odometry interfaces 0.2.0.
 
 The estimator recipe currently admits Ubuntu 24.04 arm64, ROS Jazzy, L4T 39.2.1
 and CUDA 13.2. It deliberately rejects a different host rather than upgrading
@@ -56,6 +56,48 @@ messages and `rgbd_camera_interfaces`; it can be built with colcon without
 installing NVIDIA packages. Building the adapter additionally needs
 `isaac_ros_visual_slam_interfaces`.
 
+### Instrumented gravity status
+
+The stock binary recipe keeps the upstream status interface. To build the
+wrapper that reports native gravity at each stereo exposure, supply
+`--instrumented-wrapper-source /absolute/isaac_ros_visual_slam` to the same
+installer. Initialize its `cuvslam` submodule first. The installer exports the
+Git revisions in `dependencies.lock.json`, applies the project patch, compiles
+the wrapper against the pinned binary SDK, and records the source and patch
+digests in the backend manifest. This requires the wrapper's normal development
+dependencies including CUDA headers, Eigen, Boost and the ROS/NITROS headers.
+The selected configuration must also set `gravity_source` to `native`.
+
+### Isaac Sim workstation
+
+The Ubuntu 24.04 x86-64 recipe uses the workstation's installed Isaac Sim 6.2.0
+and detector RoboStack Jazzy/Pixi environment. It installs NVIDIA's amd64
+packages and CUDA 13.2 math libraries in a separate directory. The component
+links against the packaged cuVSLAM 15.0.0 SDK. The desktop reference uses
+its own SDK. To build from a workspace containing the simulator, run:
+
+```bash
+python3 visual_odometry/deployment/install_workstation.py \
+  --detector robot_sim/.local/detector --isaac robot_sim/.local/isaac-sim-6.2.0 \
+  --prefix robot_sim/.local/odometry/ros --work /tmp/odometry-workstation-build \
+  --cache robot_sim/.local/odometry/ros-archives
+```
+
+Choose new prefix and work directories. Archives can be reused across builds.
+The installer checks every archive hash, fetches exact source revisions, builds
+the message types and adapter with colcon, and builds the wrapper component with
+CMake. The component uses Isaac's Boost and detector CUDA headers. Its installed
+ament resource resolves to the instrumented shared object. `--wrapper-source`
+and `--vision-source` can use existing Git checkouts. The wrapper checkout
+must contain the pinned cuVSLAM submodule.
+
+Source `<prefix>/setup.bash` to activate the runtime. The build runs the adapter
+contract tests, checks ELF resolution and verifies component registration before
+writing `manifest.json`. The manifest records the package hashes, source
+revisions, Pixi lock, compiler, configuration and hashes of the adapter, SDK and
+instrumented component. The prefix records absolute library locations. Keep the
+detector, Isaac and estimator installations at their original paths.
+
 ## Launch contract
 
 `ros2 launch visual_odometry odometry.launch.py config_file:=/absolute/config.json`
@@ -66,10 +108,12 @@ it with the camera settings and mounting transform. Its fields are:
 |---|---|
 | `schema_version` | `1` |
 | `mode` | `vo` or `vio` |
-| `camera_backend` | `oak` or `realsense` |
+| `camera_backend` | `oak`, `realsense` or rectified `isaac` stereo |
 | `namespace`, `camera_node` | Absolute ROS namespace and camera node path |
 | `frames` | Distinct `body`, `odom`, `left`, `right`, `imu` frame names |
-| `executor` | `single` for RealSense, `multi` for OAK |
+| `executor` | `single` for RealSense, `multi` for OAK and Isaac |
+| `gravity_source` | Optional `native` for the instrumented wrapper or `stock` (default) |
+| `imu_calibration` | Optional Isaac VIO overrides for the five positive finite noise and frequency parameters in the preset |
 | `preset_sha256` | SHA-256 of the installed `config/estimator.yaml` |
 | `backend_identity` | Immutable Docker image ID or `sha256:` plus native manifest hash |
 

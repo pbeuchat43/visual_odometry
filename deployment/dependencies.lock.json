@@ -2,6 +2,8 @@
   "schema_version": 1,
   "base_image": "nvcr.io/nvidia/isaac/ros@sha256:c14ba7a86400f968069eab807595b3d01518abbe287d8cb85092101fe18e98af",
   "upstream_version": "4.6.0-0noble.20260818193828000",
+  "wrapper_commit": "6e23c6c4438ee599fa02cfaa53da928f26bc9b9c",
+  "cuvslam_commit": "33da60662b27c0c5b63e0597bd778066af2731ed",
   "native_archives": [
     {
       "name": "libcvcuda0",

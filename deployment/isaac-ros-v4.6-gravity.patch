@@ -1,0 +1,127 @@
+diff --git a/isaac_ros_visual_slam/CMakeLists.txt b/isaac_ros_visual_slam/CMakeLists.txt
+index 8568641..7b2c107 100644
+--- a/isaac_ros_visual_slam/CMakeLists.txt
++++ b/isaac_ros_visual_slam/CMakeLists.txt
+@@ -68,4 +68,12 @@ set(VISUAL_SLAM_NITROS_LIBRARIES
+
+ get_filename_component(CUVSLAM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../cuvslam" REALPATH)
++option(USE_INSTALLED_CUVSLAM "Link the SDK from the pinned NVIDIA binary package" OFF)
++if(USE_INSTALLED_CUVSLAM)
++  find_library(CUVSLAM_LIBRARY cuvslam REQUIRED)
++  get_filename_component(CUVSLAM_LIB_DIR "${CUVSLAM_LIBRARY}" DIRECTORY)
++  find_program(CUVSLAM_API_LAUNCHER cuvslam_api_launcher
++    HINTS "${CUVSLAM_LIB_DIR}/isaac_ros_visual_slam" REQUIRED)
++  add_custom_target(cuvslam_external)
++else()
+ if(NOT EXISTS "${CUVSLAM_SOURCE_DIR}/CMakeLists.txt")
+   message(FATAL_ERROR
+@@ -112,4 +120,6 @@ externalproject_add(cuvslam_external
+ )
+
++endif()
++
+ add_library(cuvslam SHARED IMPORTED GLOBAL)
+ set_target_properties(cuvslam PROPERTIES
+diff --git a/isaac_ros_visual_slam/include/isaac_ros_visual_slam/impl/visual_slam_impl.hpp b/isaac_ros_visual_slam/include/isaac_ros_visual_slam/impl/visual_slam_impl.hpp
+index 46946fa..13451ac 100644
+--- a/isaac_ros_visual_slam/include/isaac_ros_visual_slam/impl/visual_slam_impl.hpp
++++ b/isaac_ros_visual_slam/include/isaac_ros_visual_slam/impl/visual_slam_impl.hpp
+@@ -48,4 +48,5 @@
+ #include "isaac_ros_visual_slam/visual_slam_node.hpp"
+ #include "rclcpp/rclcpp.hpp"
++#include "visual_odometry_interfaces/msg/tracking_status.hpp"
+ #include "tf2/LinearMath/Transform.h"
+ #include "tf2_ros/buffer.h"
+@@ -151,4 +152,10 @@ struct VisualSlamNode::VisualSlamImpl
+   VisualSlamNode & node;
+
++  using TrackingStatus = visual_odometry_interfaces::msg::TrackingStatus;
++  rclcpp::Publisher<TrackingStatus>::SharedPtr capture_status;
++  int64_t tracking_start_stamp_ns = 0;
++  int64_t first_gravity_stamp_ns = 0;
++  bool gravity_prefix_known = true;
++
+   // Synchronizer used to sync all image messages.
+   using Synchronizer = isaac_common::messaging::MessageStreamSynchronizer<ImageType>;
+diff --git a/isaac_ros_visual_slam/package.xml b/isaac_ros_visual_slam/package.xml
+index d0a8b08..7d80ca1 100644
+--- a/isaac_ros_visual_slam/package.xml
++++ b/isaac_ros_visual_slam/package.xml
+@@ -49,4 +49,5 @@ reserved.
+   <depend>tf2_ros</depend>
+   <depend>visualization_msgs</depend>
++  <depend>visual_odometry_interfaces</depend>
+   <depend>boost</depend>
+
+diff --git a/isaac_ros_visual_slam/src/impl/visual_slam_impl.cpp b/isaac_ros_visual_slam/src/impl/visual_slam_impl.cpp
+index d591e99..b2910f9 100644
+--- a/isaac_ros_visual_slam/src/impl/visual_slam_impl.cpp
++++ b/isaac_ros_visual_slam/src/impl/visual_slam_impl.cpp
+@@ -109,4 +109,5 @@ namespace visual_slam
+ VisualSlamNode::VisualSlamImpl::VisualSlamImpl(VisualSlamNode & vslam_node)
+ : node(vslam_node),
++  capture_status(node.create_publisher<TrackingStatus>("visual_slam/tracking/capture_status", 32)),
+   sync(node.num_cameras_ + node.num_input_masks_ +
+     (node.tracking_mode_ == static_cast<int>(TrackingMode::RGBD) ? 1 : 0),
+@@ -117,5 +118,5 @@ VisualSlamNode::VisualSlamImpl::VisualSlamImpl(VisualSlamNode & vslam_node)
+     node.image_jitter_threshold_ms_),
+   tf_buffer(std::make_unique<tf2_ros::Buffer>(node.get_clock())),
+-  tf_listener(std::make_unique<tf2_ros::TransformListener>(*tf_buffer)),
++  tf_listener(std::make_unique<tf2_ros::TransformListener>(*tf_buffer, &node, true)),
+   tf_publisher(std::make_unique<tf2_ros::TransformBroadcaster>(&node)),
+   tf_static_publisher(std::make_unique<tf2_ros::StaticTransformBroadcaster>(&node)),
+@@ -392,4 +393,7 @@ void VisualSlamNode::VisualSlamImpl::Initialize()
+ void VisualSlamNode::VisualSlamImpl::Exit()
+ {
++  tracking_start_stamp_ns = 0;
++  first_gravity_stamp_ns = 0;
++  gravity_prefix_known = true;
+   // observations_vis_helper.Exit();
+   landmarks_vis_helper.Exit();
+@@ -820,4 +824,7 @@ void VisualSlamNode::VisualSlamImpl::UpdatePose(
+               cuvslam_depth_images);
+     } catch (const std::exception & e) {
++      tracking_start_stamp_ns = 0;
++      first_gravity_stamp_ns = 0;
++      gravity_prefix_known = true;
+       RCLCPP_WARN(node.get_logger(), "Failed to track: %s", e.what());
+       return;
+@@ -826,4 +833,38 @@ void VisualSlamNode::VisualSlamImpl::UpdatePose(
+   bool vo_success = vo_pose_estimate.world_from_rig != std::nullopt;
+
++  // Read the optional on the tracking callback, even before DDS discovery.
++  // Repeat its acquisition origin so a dropped first result cannot move g.
++  TrackingStatus native;
++  native.header.stamp = rclcpp::Time(latest_ts);
++  native.header.frame_id = node.base_frame_;
++  native.vo_state = vo_success ? 1 : 2;
++  if (vo_success) {
++    if (tracking_start_stamp_ns == 0) {
++      tracking_start_stamp_ns = latest_ts;
++    }
++    if (node.tracking_mode_ == static_cast<int>(TrackingMode::VIO)) {
++      try {
++        if (cuvslam_odometry->GetLastGravity().has_value()) {
++          native.gravity_state = TrackingStatus::GRAVITY_AVAILABLE;
++          if (first_gravity_stamp_ns == 0 && gravity_prefix_known) {
++            first_gravity_stamp_ns = latest_ts;
++          }
++        } else {
++          native.gravity_state = TrackingStatus::GRAVITY_UNAVAILABLE;
++        }
++      } catch (const std::exception & e) {
++        gravity_prefix_known = false;
++        RCLCPP_WARN(node.get_logger(), "Cannot inspect capture gravity: %s", e.what());
++      }
++    }
++  } else {
++    tracking_start_stamp_ns = 0;
++    first_gravity_stamp_ns = 0;
++    gravity_prefix_known = true;
++  }
++  native.tracking_start_stamp_ns = tracking_start_stamp_ns;
++  native.first_gravity_stamp_ns = first_gravity_stamp_ns;
++  capture_status->publish(native);
++
+   if (!vo_success) {
+     pose_cache.Reset();

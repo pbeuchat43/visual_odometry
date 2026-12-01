@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Paul N. Beuchat. MIT License.
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
@@ -23,10 +24,20 @@ def read_configuration(path):
     config = json.loads(path.read_text())
     fields = {'schema_version', 'mode', 'camera_backend', 'namespace', 'camera_node',
               'frames', 'executor', 'preset_sha256', 'backend_identity'}
-    if not isinstance(config, dict) or set(config) != fields or config['schema_version'] != 1:
+    if not isinstance(config, dict) or not fields <= set(config) <= fields | {'gravity_source', 'imu_calibration'} or config['schema_version'] != 1:
         raise ValueError('unsupported odometry configuration schema or fields')
-    if config['mode'] not in ('vo', 'vio') or config['camera_backend'] not in ('oak', 'realsense'):
+    if config['mode'] not in ('vo', 'vio') or config['camera_backend'] not in ('oak', 'realsense', 'isaac'):
         raise ValueError('unsupported mode or camera backend')
+    if config.get('gravity_source', 'stock') not in ('native', 'stock'):
+        raise ValueError('unsupported gravity source')
+    if 'imu_calibration' in config:
+        calibration = config['imu_calibration']
+        required = {'calibration_frequency', 'gyro_noise_density', 'gyro_random_walk',
+                    'accel_noise_density', 'accel_random_walk'}
+        if (config['camera_backend'] != 'isaac' or config['mode'] != 'vio' or
+                not isinstance(calibration, dict) or set(calibration) != required or
+                any(type(v) not in (float, int) or not math.isfinite(v) or v <= 0 for v in calibration.values())):
+            raise ValueError('Isaac VIO requires five positive finite IMU calibration values')
     expected_executor = 'single' if config['camera_backend'] == 'realsense' else 'multi'
     if config['executor'] != expected_executor:
         raise ValueError('executor must match the admitted camera preset')
@@ -45,7 +56,9 @@ def read_configuration(path):
     if hashlib.sha256(preset).hexdigest() != config['preset_sha256']:
         raise ValueError('prepared estimator preset differs from installed package')
     configuration_id = hashlib.sha256(json.dumps(config, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    return config, yaml.safe_load(preset), configuration_id
+    parameters = yaml.safe_load(preset)
+    parameters.update({k: float(v) for k, v in config.get('imu_calibration', {}).items()})
+    return config, parameters, configuration_id
 
 
 def launch(context):
@@ -61,7 +74,7 @@ def launch(context):
         raise ValueError('invalid camera timing generation')
     frames = config['frames']; namespace = config['namespace']; camera = config['camera_node']
     parameters.update(tracking_mode=1 if config['mode'] == 'vio' else 0,
-                      rectified_images=config['camera_backend'] == 'realsense',
+                      rectified_images=config['camera_backend'] in ('realsense', 'isaac'),
                       base_frame=frames['body'], odom_frame=frames['odom'], map_frame=frames['odom'] + '_unused_map',
                       camera_optical_frames=[frames['left'], frames['right']], imu_frame=frames['imu'], verbosity=1)
     remaps = [('visual_slam/image_0', camera + '/stereo/left/image'),
@@ -71,7 +84,10 @@ def launch(context):
               ('visual_slam/imu', camera + '/imu/combined'),
               ('visual_slam/tracking/odometry', namespace + '/vslam/upstream_odometry'),
               ('visual_slam/status', namespace + '/vslam/upstream_status'),
+              ('visual_slam/tracking/capture_status', namespace + '/vslam/capture_status'),
               ('visual_slam/reset', namespace + '/vslam/internal_reset')]
+    if config['camera_backend'] == 'isaac':
+        remaps.extend([('/tf', namespace+'/tf'), ('/tf_static', namespace+'/tf_static')])
     container = ComposableNodeContainer(
         name='odometry_container', namespace=namespace, package='rclcpp_components',
         executable='component_container' if config['executor'] == 'single' else 'component_container_mt',
@@ -80,10 +96,12 @@ def launch(context):
             name='vslam', namespace=namespace, parameters=[parameters], remappings=remaps)])
     adapter = Node(package='visual_odometry', executable='odometry_adapter', name='odometry', namespace=namespace,
         output='screen', parameters=[dict(mode=config['mode'], configuration_id=identity,
-            camera_generation=generation,
+            camera_generation=generation, simulated_exposure_clock=config['camera_backend'] == 'isaac',
+            gravity_source=config.get('gravity_source', 'stock'),
             rectified_images=parameters['rectified_images'], body_frame=frames['body'], odom_frame=frames['odom'])],
         remappings=[('stereo_capture', camera+'/stereo/capture'), ('camera_status', camera+'/status'),
                     ('~/status', namespace+'/odometry/internal_status'),
+                    ('capture_tracking_status', namespace+'/vslam/capture_status'),
                     ('tracking_odometry', namespace+'/vslam/upstream_odometry'), ('tracking_status', namespace+'/vslam/upstream_status')])
     # Keep adapter work outside the estimator's measured callback executor.
     def exited(event, context):

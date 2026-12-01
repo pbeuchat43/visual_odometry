@@ -1,13 +1,12 @@
 # Odometry interface
 
-The adapter/bringup version 0.2.0 requires camera interfaces 0.3.0 for clock
-recovery status. The independent odometry interface package remains version
-0.1.0; it needs neither NVIDIA binaries nor camera SDKs. Build all participants
-against the same camera types.
+Adapter version 0.3.0 uses odometry interfaces 0.2.0 and camera interfaces
+0.3.0. Rebuild producers, subscribers and recorders against the same message
+definitions. The interface packages can be installed independently of NVIDIA.
 
 The camera owns images, clocks and calibration. Standard mono8 image and
 CameraInfo topics feed Isaac ROS Visual SLAM directly. The adapter receives only
-small `StereoCapture`, camera `Status`, upstream Odometry and VisualSlamStatus.
+small `StereoCapture`, camera `Status`, upstream Odometry and tracking status.
 It does not relay images or open a camera. Camera-internal TF is published by
 the camera; deployment owns the measured robot mount.
 
@@ -34,6 +33,56 @@ tracking failure, expired input/output, or a gap in accepted poses break
 continuity. A supervised restart gives a new estimator generation. Pending work
 is bounded to 32 joins with a 500 ms default expiry. Out-of-order older output
 cannot overwrite newer estimates; stale/unmatched output is counted and omitted.
+
+### Capture-associated gravity
+
+`Estimate` schema 2 includes the gravity evidence for that exact stereo exposure.
+The instrumented wrapper samples the VIO tracker's `GetLastGravity()` immediately
+after every successful `Track` call, including during subscriber discovery.
+The new `visual_slam/tracking/capture_status` topic carries this sample and the
+same call's tracking success. Select it using `gravity_source=native`.
+
+| `gravity_state` | Meaning at the current exposure |
+|---|---|
+| `GRAVITY_UNKNOWN` (0) | Stock status, VO mode, or a failed gravity query |
+| `GRAVITY_UNAVAILABLE` (1) | Native VIO returned an empty optional |
+| `GRAVITY_AVAILABLE` (2) | Native VIO returned a gravity vector |
+
+The native result repeats two ROS exposure stamps in nanoseconds.
+`tracking_start_stamp_ns` identifies the first successful capture after creation,
+loss or a tracking exception. `first_gravity_stamp_ns` identifies the first
+capture in that native epoch reporting gravity. A zero means the origin has yet
+to be established. A failed query before the first positive sample leaves the
+origin uncertain for that epoch. The [pinned SDK implementation](https://github.com/nvidia-isaac/cuVSLAM/blob/33da60662b27c0c5b63e0597bd778066af2731ed/libs/cuvslam/cuvslam2.cpp#L590-L603)
+defines the empty optional. The stock wrapper emits only positive visualization
+markers when subscribed. Its default `gravity_source=stock` reports unknown.
+[Pinned marker implementation](https://github.com/NVIDIA-ISAAC-ROS/isaac_ros_visual_slam/blob/6e23c6c4438ee599fa02cfaa53da928f26bc9b9c/isaac_ros_visual_slam/src/impl/visual_slam_impl.cpp#L602-L659)
+
+`first_gravity_capture_known` means the adapter resolved that exact exposure
+to its left `CaptureReference`, including original camera sequence, generation,
+source and stream. A delayed sidecar can resolve the origin on a subsequent
+estimate. The adapter retains up to 32 recent references and the resolved
+origin. Missing evidence leaves the capture identity unknown. Use the left
+camera sequence to count frames around the handoff. Sequence gaps retain their
+acquisition meaning even when transport drops messages.
+
+A local freshness, pose-time or stereo sequence gap can advance `association_epoch` while the native
+tracker still reports the same origin. Conversely, a changed native tracking
+origin breaks association continuity even when the loss status itself was
+dropped. A restarted process receives a fresh estimator generation.
+
+### Isaac exposure timing
+
+The `isaac` camera preset uses rectified stereo. Images and IMU share a fixed
+mapping from simulation sensor time into ROS time for the entire camera
+generation. Stereo `exposure_midpoint_ns` follows this sensor timeline.
+The capture's `acquisition_ns` and `received_ns` measure render acquisition
+and receipt in host monotonic time. Camera health and adapter expiry use the
+host clock. Stereo pairing, pose continuity and the gravity origin use exposure
+time. This preserves sensor intervals when rendering runs faster or slower
+than real time. Isaac publishes static rig calibration on its run-private TF
+topics. A fresh initializing/locked Isaac status can start the supervised
+tracker before the first rendered exposure.
 
 `~/status` emits every 200 ms and expires after 1 second in the host monotonic
 clock. States are initializing, tracking, lost and error. Tracking means fresh,

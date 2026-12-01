@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 
 loader = importlib.machinery.SourceFileLoader('odometry_supervisor', str(Path(__file__).parents[1]/'scripts/odometry_supervisor'))
@@ -18,6 +19,14 @@ loader.exec_module(module)
 
 
 class ProcessLifecycle(unittest.TestCase):
+    def test_isaac_can_discover_estimator_before_its_first_exposure(self):
+        camera = SimpleNamespace(clock_state='locked', state='initializing', stereo_enabled=True,
+                                 stereo_state='starting', combined_imu_enabled=True, combined_imu_state='starting')
+        self.assertTrue(module.ready_to_launch(camera, dict(camera_backend='isaac', mode='vio')))
+        self.assertFalse(module.ready_to_launch(camera, dict(camera_backend='realsense', mode='vio')))
+        camera.clock_state = 'recovering'
+        self.assertFalse(module.ready_to_launch(camera, dict(camera_backend='isaac', mode='vio')))
+
     def stop(self, child):
         child.stop(time.monotonic())
         deadline = time.monotonic()+7

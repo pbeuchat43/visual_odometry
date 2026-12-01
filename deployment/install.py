@@ -3,6 +3,7 @@
 # Copyright (c) 2026 Paul N. Beuchat. MIT License.
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import tarfile
 import urllib.request
 
 
@@ -62,6 +64,27 @@ def download(entry, cache):
     return path
 
 
+def export_sources(repository, revision, paths, destination):
+    # Read git objects to avoid building local edits from the supplied checkout.
+    data = subprocess.check_output(['git', '-C', repository, 'archive', revision, *paths])
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        archive.extractall(destination, filter='data')
+
+
+def stage_wrapper(checkout, source, lock):
+    stage = source / 'nvidia_wrapper'
+    stage.mkdir()
+    export_sources(checkout, lock['wrapper_commit'], ['isaac_ros_visual_slam', 'LICENSE'], stage)
+    sdk = stage / 'cuvslam'
+    sdk.mkdir()
+    export_sources(checkout/'cuvslam', lock['cuvslam_commit'],
+                   ['LICENSE', 'libs/cuvslam/cuvslam2.h', 'libs/cuvslam/ground_constraint2.h'], sdk)
+    patch = ROOT / 'deployment/isaac-ros-v4.6-gravity.patch'
+    run(['patch', '--batch', '--fuzz=0', '-p1', '-i', patch], cwd=stage)
+    return dict(wrapper_commit=lock['wrapper_commit'], cuvslam_commit=lock['cuvslam_commit'],
+                patch_sha256=sha(patch))
+
+
 def sources(work, camera):
     source = work / 'src'
     source.mkdir()
@@ -96,6 +119,7 @@ def install(args):
     work.mkdir(parents=True)
     cache.mkdir(parents=True, exist_ok=True)
     source = sources(work, args.camera_source.resolve())
+    instrumented = stage_wrapper(args.instrumented_wrapper_source.resolve(), source, lock) if args.instrumented_wrapper_source else None
     source_hashes = files(source)
     preset = ROOT / 'visual_odometry/config/estimator.yaml'
     shutil.copyfile(preset, destination / 'estimator.yaml')
@@ -103,11 +127,14 @@ def install(args):
                     camera_source_id=args.camera_source_id, source_files=source_hashes,
                     dependency_lock_sha256=sha(lock_path), host_packages=host_versions,
                     preset_sha256=sha(preset))
+    if instrumented:
+        manifest['instrumented_wrapper'] = instrumented
     if args.backend == 'docker':
         shutil.copyfile(ROOT / 'deployment/Dockerfile', work / 'Dockerfile')
         (work / 'run.sh').write_text('#!/bin/bash\nset -e\nsource /opt/ros/jazzy/setup.bash\nsource /opt/visual_odometry/install/local_setup.bash\nexec ros2 launch visual_odometry odometry.launch.py config_file:="${1:-/run/robot/prepared.json}"\n')
         run(['docker', 'build', '--build-arg', 'BASE=' + lock['base_image'], '--build-arg',
-             'ISAAC_VERSION=' + lock['upstream_version'], '--iidfile', destination / 'image.id', work])
+             'ISAAC_VERSION=' + lock['upstream_version'], '--build-arg',
+             'INSTRUMENTED=' + ('ON' if instrumented else 'OFF'), '--iidfile', destination / 'image.id', work])
         image = (destination / 'image.id').read_text().strip()
         if not re.fullmatch('sha256:[0-9a-f]{64}', image):
             raise ValueError('Builder returned an invalid image ID')
@@ -119,16 +146,26 @@ def install(args):
         dep.mkdir()
         for entry in lock['native_archives']:
             run(['dpkg-deb', '-x', download(entry, cache), dep])
+        if instrumented:
+            # NVIDIA's source build reads these two absolute paths from the
+            # private ament index when embedding its wrapper version metadata.
+            ros = dep/'opt/ros/jazzy'
+            for key, relative in [('isaac_ros_common_cmake_path', 'share/isaac_ros_common/cmake'),
+                                  ('isaac_ros_common_scripts_path', 'bin')]:
+                resource = ros/'share/ament_index/resource_index'/key/'isaac_ros_common'
+                resource.write_text(str(ros/relative))
         environment = native_environment(destination)
         (destination / 'environment.sh').write_text(environment)
         command = ['colcon', 'build', '--base-paths', source, '--build-base', work / 'build',
                    '--install-base', destination / 'install', '--merge-install', '--executor', 'sequential',
                    '--cmake-args', '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=OFF', '-DPython3_EXECUTABLE=/usr/bin/python3']
+        if instrumented:
+            command.append('-DUSE_INSTALLED_CUVSLAM=ON')
         run(['/bin/bash', '-c', 'set -e\n' + environment + 'export CMAKE_BUILD_PARALLEL_LEVEL=2\nexec "$@"', 'native-build', *map(str, command)], cwd=work)
         # Resolve ELF dependencies before exposing a usable prefix. Dynamic GPU
         # plugin loading and real sensor execution remain qualification checks.
         check = 'set -e\n' + environment + 'source ' + shlex.quote(str(destination / 'install/local_setup.bash')) + '\nexec "$@"'
-        library = dep / 'opt/ros/jazzy/lib/libvisual_slam_node.so'
+        library = (destination/'install' if instrumented else dep/'opt/ros/jazzy') / 'lib/libvisual_slam_node.so'
         linked = output(['/bin/bash', '-c', check, 'native-check', 'ldd', str(library)])
         if 'not found' in linked:
             raise ValueError('Missing native dependencies:\n' + linked)
@@ -149,4 +186,6 @@ if __name__ == '__main__':
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--source-id', required=True)
     parser.add_argument('--camera-source-id', required=True)
+    parser.add_argument('--instrumented-wrapper-source', type=Path,
+                        help='NVIDIA v4.6-0 checkout with its cuvslam submodule. Build native gravity status.')
     install(parser.parse_args())

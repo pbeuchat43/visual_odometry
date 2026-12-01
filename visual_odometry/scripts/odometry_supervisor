@@ -73,6 +73,15 @@ def finish_child(child):
             time.sleep(.05)
 
 
+def ready_to_launch(camera, config):
+    if camera.clock_state == 'recovering':
+        return False
+    if (config['camera_backend'] == 'isaac' and camera.state == 'initializing' and
+            camera.clock_state == 'locked' and camera.stereo_enabled and camera.stereo_state == 'starting'):
+        return config['mode'] == 'vo' or camera.combined_imu_enabled and camera.combined_imu_state == 'starting'
+    return camera.stereo_state == 'streaming' and (config['mode'] != 'vio' or camera.combined_imu_state == 'streaming')
+
+
 def main():
     import rclpy
     from rclpy.node import Node
@@ -169,8 +178,7 @@ def main():
                     failure = upstream.reason
                 elif now-child_started > 90 and (upstream is None or not fresh(upstream, int(now*1e9))):
                     failure = 'odometry_status_unavailable'
-            ready = camera_fresh and camera.clock_state != 'recovering' and camera.stereo_state == 'streaming' and \
-                (config['mode'] != 'vio' or camera.combined_imu_state == 'streaming')
+            ready = camera_fresh and ready_to_launch(camera, config)
             if child is None and ready and not failure and now >= restart_quiet_until and status_sub.get_publisher_count() == 0:
                 generation = camera.generation
                 child_started = time.monotonic()

@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>visual_odometry_interfaces</name><version>0.1.0</version>
+  <name>visual_odometry_interfaces</name><version>0.2.0</version>
   <description>Atomic capture-aware odometry estimates and bounded health.</description>
   <maintainer email="pbeuchat@unimelb.edu.au">Paul N. Beuchat</maintainer>
   <license>MIT</license>
