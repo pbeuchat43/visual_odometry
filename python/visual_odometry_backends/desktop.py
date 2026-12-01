@@ -67,8 +67,8 @@ def imu_measurements(api, batch, stamp, previous_image, previous_imu, rate_hz):
     measurements = []
     for item in batch:
         ts = item["timestamp_ns"]
-        gyro = np.asarray(item["angular_velocity_rad_s"],dtype=float)
-        force = np.asarray(item["specific_force_m_s2"],dtype=float)
+        gyro = np.asarray(item["angular_velocity_rad_per_s"],dtype=float)
+        force = np.asarray(item["specific_force_m_per_s2"],dtype=float)
         if (type(ts) is not int or ts<=0 or ts>stamp or
             (previous_image is not None and ts<=previous_image) or
             (previous is not None and not 0<ts-previous<=period_ns+2) or
@@ -286,7 +286,7 @@ class StereoVO:
                 else:
                     gravity = gravity.tolist()
             row.update(backend="nvidia_cuvslam_stereo_inertial",native_mode="Multisensor",
-                       image_timestamp_ns=stamp,gravity_rig_m_s2=gravity,
+                       image_timestamp_ns=stamp,gravity_rig_m_per_s2=gravity,
                        native_warming_up=bool(self.tracker.odom.get_state().warming_up),
                        imu=dict(registered_count=len(measurements),registered_total=self.registered_total,
                                 first_timestamp_ns=measurements[0].timestamp_ns,
