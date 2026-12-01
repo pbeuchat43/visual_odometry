@@ -1,8 +1,28 @@
 # visual_odometry
 
-ROS 2 bringup and capture-aware output for NVIDIA Isaac ROS Visual SLAM.
-Camera acquisition remains in `rgbd_camera`; this package consumes its stereo
-images, calibration and optional combined IMU. It never opens a camera.
+D455 stereo VO/VIO backends for the real car and Isaac Sim. The ROS backend
+consumes calibrated stereo and optional combined IMU from the camera producer
+and publishes a capture-associated estimate. The desktop Python backend runs
+the reference cuVSLAM binding on those same sensor inputs.
+
+Isaac selects the estimator with `--odometry off|vo|vio` and the implementation
+with `--odometry-backend desktop-reference|isaac-ros`. The reference remains the
+Isaac default during qualification. The real car runs the ROS backend through
+its existing native-prefix or container deployment. The [interface](docs/interface.md)
+defines the acquisition sequence, clock, tracking epoch and first-gravity fields.
+
+[StereoVO](python/visual_odometry_backends/desktop.py) accepts the stereo
+images and original exposure time, IMU batch, acquisition sequence, camera
+generation and clock identity. Supply the base-from-left-optical transform for
+each exposure when the camera pans. The [ROS motion reader](python/visual_odometry_backends/ros_motion.py)
+uses the corresponding transform for each atomic estimate. Both express a valid
+increment in the preceding chassis frame, in metres and radians. Isaac's camera
+model and issued pan commands supply those transforms.
+
+The NumPy-based readers install with `python -m pip install ./python`. Desktop
+estimation additionally requires the [pinned cuVSLAM wheel](python/requirements-desktop-cu12.txt)
+and its CUDA 12 runtime libraries. The Isaac launcher uses its own isolated
+desktop environment.
 
 The development implementation provides Off/VO/VIO integration through
 `robot_deployment`, with Docker or native execution chosen during installation.

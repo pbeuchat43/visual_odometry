@@ -1,0 +1,2 @@
+# NVIDIA desktop reference, x86_64 / glibc 2.39 / CPython 3.12+ / CUDA 12.
+cuvslam @ https://github.com/nvidia-isaac/cuVSLAM/releases/download/v17.0.1/cuvslam-17.0.1+cu12-cp312-abi3-manylinux_2_39_x86_64.whl#sha256=a02e41dae6e2b6547a0cad81ff59743e5224a8f23d0c4fd42fac095e4a37ac2b
