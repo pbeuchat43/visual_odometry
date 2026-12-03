@@ -68,3 +68,32 @@ rad/(s·√Hz), gyro random walk 0.000019393 rad/(s²·√Hz), acceleration dens
 200 Hz calibration frequency. That frequency describes the noise model, not
 measured sensor delivery. These are not device-specific calibration results.
 [Pinned cuVSLAM units](https://github.com/nvidia-isaac/cuVSLAM/blob/33da60662b27c0c5b63e0597bd778066af2731ed/libs/cuvslam/cuvslam2.h#L204-L214).
+
+## ZED GEN_3 pair-event outcomes (interfaces 0.2.0)
+
+The host adapter publishes a reliable, volatile `~/outcome` for each admitted
+camera sample. `timing_reference=zed_sdk_image` identifies the SDK stereo-pair
+IMAGE event. Its ROS stamp is the raw event plus the fixed camera-session
+Unix offset. Match the original RGB-D pixels using the entire CaptureReference
+key. The UVC event may differ by up to 1,000 ns. A usable pose requires exact
+raw SDK image/pose timestamp equality. Eye exposure midpoints and external IMU
+sample identities remain unknown. The existing Isaac Estimate and stereo
+contracts retain their schemas.
+
+The pose maps the co-located camera body into its startup odometry frame in
+metres. The adapter converts both SDK optical bases using the frozen mount.
+It broadcasts no pose TF. The camera's internal inertial fusion is enabled
+only for VIO. Raw tracking, odometry and fusion states travel with each outcome.
+
+Use motion only for fresh `capture` outcomes with `pose_available`,
+`quality=visual` or `visual_inertial` and matching timing policy. Check the
+clock domain, validity deadline and generation. Start with an anchor. Form
+increments only between successive sequence numbers in the same source,
+camera and estimator generation, epoch, configuration and calibration. A
+reader that misses a sample must anchor again. The inertial-only quality
+carries a pose for explicitly degraded uses and ends visual continuity.
+Frozen VO, unknown fusion and mismatched timestamps yield no usable pose.
+A single `input_timeout` refers back to the last capture after expiry.
+The heartbeat on `~/status` distinguishes starting, tracking, lost and
+stale. Consumers must enforce both the capture deadline and heartbeat expiry
+independently of arrivals. Reacquisition starts a new epoch with an anchor.

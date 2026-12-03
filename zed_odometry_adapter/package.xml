@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>zed_odometry_adapter</name><version>0.1.0</version>
+  <description>Capture-keyed GEN_3 tracking outcomes from the ZED camera owner.</description>
+  <maintainer email="pbeuchat@unimelb.edu.au">Paul N. Beuchat</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend><exec_depend>geometry_msgs</exec_depend>
+  <exec_depend version_gte="0.5.0">rgbd_camera_interfaces</exec_depend>
+  <exec_depend version_gte="0.2.0">visual_odometry_interfaces</exec_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>
