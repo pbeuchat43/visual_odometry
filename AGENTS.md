@@ -5,6 +5,7 @@ Follow the [Lucid Conduct naming conventions](../robot_runtime/docs/naming-conve
 Use the [code structure and control flow guide](../robot_runtime/docs/code-structure-and-control-flow.md) ([GitHub copy](https://github.com/pbeuchat43/robot_runtime/blob/dev/docs/code-structure-and-control-flow.md)) when organizing implementation code.
 Use the [interface ownership and behavioral contracts guide](../robot_runtime/docs/interface-ownership-and-behavioral-contracts.md) ([GitHub copy](https://github.com/pbeuchat43/robot_runtime/blob/dev/docs/interface-ownership-and-behavioral-contracts.md)) when defining or changing a public interface.
 Follow the [tests and verification guide](../robot_runtime/docs/tests-and-verification.md) ([GitHub copy](https://github.com/pbeuchat43/robot_runtime/blob/dev/docs/tests-and-verification.md)) when choosing checks, maintaining tests, or retaining verification evidence.
+Follow the [ROS 2 node repository guide](../robot_runtime/docs/ros-node-repositories.md) ([GitHub copy](https://github.com/pbeuchat43/robot_runtime/blob/dev/docs/ros-node-repositories.md)) when adding or changing a ROS node, launch file, or ROS parameter file.
 
 This repository owns reusable VO/VIO bringup, input validation and atomic
 estimate/health outputs. Camera acquisition, clocks, internal calibration and
